@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta name="theme-color" content="#07141e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>受邀观看</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#14323f,#07141e 66%);color:#f2e4c7;text-align:center;font-family:"PingFang SC","Microsoft Yahei",sans-serif}main{width:min(91vw,450px);padding:22px}svg{width:46px;height:54px;color:#dcb679}h1{margin:24px 0 14px;font:500 25px/1.5 "Songti SC",serif;letter-spacing:.14em;text-indent:.14em}p{max-width:340px;margin:auto;color:#bacacc;font-size:15px;line-height:1.8}button{border:1px solid #c9ad75;border-radius:40px;background:transparent;color:#f3d9a5;padding:10px 23px;margin-top:26px;cursor:pointer}
+</style>
+</head><body>
+<main><svg viewBox="0 0 48 54" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 23v-8a12 12 0 0 1 24 0v8"/><rect x="5" y="22" width="38" height="29" rx="5"/><path d="M24 34v7"/><circle cx="24" cy="34" r="2"/></svg>
+<h1>仅限受邀观看</h1><p>请使用分享人发来的完整链接打开。</p>
+<button hidden type="button">重新载入</button></main>
+<script>
+(async function(){
+ const show=(title,detail,retry=false)=>{
+   document.querySelector('h1').textContent=title;document.querySelector('p').textContent=detail;
+   const btn=document.querySelector('button');btn.hidden=!retry;btn.onclick=()=>location.reload();
+ }
+ window.addEventListener('hashchange',()=>location.reload())
+ const raw=location.hash.slice(1)
+ if(!/^[A-Za-z0-9_-]{43}$/.test(raw))return
+ if(!window.crypto?.subtle){show('请用系统浏览器打开','请复制完整链接，在 Safari、Chrome 或 Edge 中打开。');return}
+ show('正在进入展厅','请稍候…')
+ try {
+   const str=atob(raw.replaceAll('-','+').replaceAll('_','/')+'=')
+   const secret=await crypto.subtle.importKey('raw',Uint8Array.from(str,x=>x.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt'])
+   const enc=new TextEncoder()
+   const getPart=async (name,signal)=>{
+     if(!/^(?:app|poster|(?:lite|hd)\/(?:init|\d{1,2}))\.bin$/.test(name))throw new Error('Unrecognized media')
+     const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),35000);
+     const onAbort=()=>ctl.abort()
+     if(signal?.aborted)ctl.abort()
+     signal?.addEventListener('abort',onAbort,{once:true})
+     try{
+       const r=await fetch(name,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',mode:'same-origin',redirect:'error'})
+       if(!r.ok)throw new Error('Network unavailable')
+       const part=await r.arrayBuffer()
+       return await crypto.subtle.decrypt({name:'AES-GCM',iv:part.slice(0,12),additionalData:enc.encode(name)},secret,part.slice(12))
+     }finally{clearTimeout(timer);signal?.removeEventListener('abort',onAbort)}
+   }
+   const page=new TextDecoder('utf-8',{fatal:true}).decode(await getPart('app.bin'))
+   window.getPart=getPart
+   document.open()
+   document.write(page)
+   document.close()
+ }catch(e){
+   if(e.name==='OperationError'||e.name==='InvalidCharacterError')show('链接无效','请从原消息复制完整链接，或联系分享人。')
+   else show('暂时无法打开','请检查网络后重试。',true)
+ }
+})()
+</script></body></html>
